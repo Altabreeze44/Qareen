@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Draws every station to PNG without Revit and fails on binding errors. Not shipped. -->
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0-windows</TargetFramework><UseWPF>true</UseWPF></PropertyGroup>
+  <ItemGroup><ProjectReference Include="../Qareen.Pane/Qareen.Pane.csproj" /></ItemGroup>
+</Project>
