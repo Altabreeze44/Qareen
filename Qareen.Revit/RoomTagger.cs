@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Architecture;
+using Qareen.Core;
 
 namespace Qareen.Revit;
 
@@ -37,17 +38,46 @@ internal static class RoomTagger
     public static string Write(Document doc)
     {
         var missing = Missing(doc);
-        var made = 0;
+        var made = new List<(RoomTag Tag, Room Room, ViewPlan View, XYZ At)>();
         foreach (var (room, view) in missing)
         {
-            var at = Middle(room);
-            if (doc.Create.NewRoomTag(new LinkElementId(room.Id), new UV(at.X, at.Y), view.Id) != null) made++;
+            var at = Widest(room, view);
+            if (doc.Create.NewRoomTag(new LinkElementId(room.Id), new UV(at.X, at.Y), view.Id) is { } tag) made.Add((tag, room, view, at));
         }
-        if (made == 0 && missing.Count > 0) throw new Refused("لم يضع Revit أي وسم. حمّل وسم فراغات (Room Tag) في المشروع ثم أعد الضغط.");
-        return $"ظهر اسم الفراغ {made} مرة في {missing.Select(m => m.View.Id).Distinct().Count()} مسقط.";
+        if (made.Count > 0) doc.Regenerate();
+        // A tag is held by a point of its own family, often the number under the name; what is seen is its middle.
+        foreach (var (tag, room, view, at) in made)
+        {
+            if (tag.get_BoundingBox(view) is not { } box) continue;
+            var off = at - (box.Min + box.Max) / 2;
+            // Its point stays inside the room, or Revit warns; a narrow room moves its name only part of the way.
+            foreach (var part in new[] { 1, 0.75, 0.5, 0.25 })
+            {
+                var by = new XYZ(off.X, off.Y, 0) * part;
+                var to = tag.TagHeadPosition + by;
+                if (!room.IsPointInRoom(new XYZ(to.X, to.Y, at.Z + 0.5))) continue;
+                // TagHeadPosition itself refuses every point when the floor is not at zero.
+                ElementTransformUtils.MoveElement(doc, tag.Id, by);
+                break;
+            }
+        }
+        if (made.Count == 0 && missing.Count > 0) throw new Refused("لم يضع Revit أي وسم. حمّل وسم فراغات (Room Tag) في المشروع ثم أعد الضغط.");
+        return $"ظهر اسم الفراغ {made.Count} مرة في {missing.Select(m => m.View.Id).Distinct().Count()} مسقط.";
     }
 
     private static IReadOnlyList<Room> Rooms(Document doc) => new FilteredElementCollector(doc).OfCategory(BuiltInCategory.OST_Rooms).WhereElementIsNotElementType().OfType<Room>().Where(r => r.Area > 0 && r.Location is LocationPoint && r.DesignOption is not { IsPrimary: false }).ToList();
+
+    /// <summary>The roomiest place for a name as this plan is turned; the room's own cross when its outline cannot be read or the plan cuts it off.</summary>
+    private static XYZ Widest(Room room, ViewPlan view)
+    {
+        var cross = Middle(room);
+        XYZ right = view.RightDirection, up = view.UpDirection;
+        var rings = room.GetBoundarySegments(new SpatialElementBoundaryOptions())?.Select(loop => (IReadOnlyList<(double, double)>)loop.SelectMany(s => s.GetCurve().Tessellate().Skip(1)).Select(p => (p.DotProduct(right), p.DotProduct(up))).ToList()).ToList();
+        if (rings is null || RoomCentre.Widest(rings, 0.1) is not { } best) return cross;
+        var at = right * best.X + up * best.Y + XYZ.BasisZ * cross.Z;
+        return room.IsPointInRoom(at + XYZ.BasisZ * 0.5) && Shows(view, at) ? at : cross;
+    }
+
     private static XYZ Middle(Room room) => ((LocationPoint)room.Location).Point;
 
     private static bool Shows(View view, XYZ point)

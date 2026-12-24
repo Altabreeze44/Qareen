@@ -21,6 +21,8 @@ public sealed class App : IExternalApplication, IDockablePaneProvider
     private Companion? _companion;
     private Panel? _panel;
     internal static Panel? Shown { get; private set; }
+    internal static News? Fresh { get; private set; }
+    internal static string Number => typeof(App).Assembly.GetName().Version?.ToString(3) ?? "";
     internal static Companion? Working { get; private set; }
 
     /// <summary>The panel carries every message, so it is in view before its tools start.</summary>
@@ -34,7 +36,8 @@ public sealed class App : IExternalApplication, IDockablePaneProvider
     {
         _companion = new Companion(_model);
         Working = _companion;
-        _panel = new Panel(_model, _companion);
+        Fresh = new News(Companion.NewsFile, Number);
+        _panel = new Panel(_model, _companion, Fresh);
         app.RegisterDockablePane(PaneId, "القرين", this);
 
         var ribbon = app.CreateRibbonPanel("القرين");
@@ -54,6 +57,7 @@ public sealed class App : IExternalApplication, IDockablePaneProvider
         }
         Shown = _panel;
 
+        Fresh.Start();
         app.Idling += OnIdling;
         app.ControlledApplication.DocumentChanged += (_, e) => _companion.Watch(e);
         app.ViewActivated += (_, _) => _companion.MarkStale();
@@ -145,13 +149,13 @@ public sealed class ShotsCommand : IExternalCommand
 [Transaction(TransactionMode.ReadOnly)]
 public sealed class AboutCommand : IExternalCommand, IExternalCommandAvailability
 {
-    public Result Execute(ExternalCommandData data, ref string message, ElementSet elements) { AboutWindow.Present(typeof(App).Assembly.GetName().Version?.ToString(3) ?? ""); return Result.Succeeded; }
+    public Result Execute(ExternalCommandData data, ref string message, ElementSet elements) { AboutWindow.Present(App.Number, App.Fresh); return Result.Succeeded; }
     public bool IsCommandAvailable(UIApplication app, CategorySet selected) => true;
 }
 
 [Transaction(TransactionMode.ReadOnly)]
 public sealed class ReportCommand : IExternalCommand, IExternalCommandAvailability
 {
-    public Result Execute(ExternalCommandData data, ref string message, ElementSet elements) { App.Shown?.OpenReport(typeof(App).Assembly.GetName().Version?.ToString(3) ?? "", data.Application.Application.VersionNumber); return Result.Succeeded; }
+    public Result Execute(ExternalCommandData data, ref string message, ElementSet elements) { App.Shown?.OpenReport(App.Number, data.Application.Application.VersionNumber); return Result.Succeeded; }
     public bool IsCommandAvailable(UIApplication app, CategorySet selected) => true;
 }

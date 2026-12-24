@@ -67,6 +67,9 @@ internal sealed class Companion : ICompanion, IExternalEventHandler
     /// <summary>Where the template chosen for new projects is remembered.</summary>
     private static string Memory => Path.Combine(Folder, "template.txt");
 
+    /// <summary>The user's answer about new versions and the last one seen.</summary>
+    internal static string NewsFile => Path.Combine(Folder, "news.txt");
+
     /// <summary>Kept while the user prefers the panel closed.</summary>
     private static string ClosedMark => Path.Combine(Folder, "closed.txt");
     public static bool StaysClosed

@@ -15,7 +15,6 @@ namespace Qareen.Revit;
 internal sealed class CadWriter
 {
     private const double MmPerFoot = 304.8;
-    private const int PerRow = 6;
     private readonly Document _doc;
     public CadWriter(Document doc) => _doc = doc;
 
@@ -91,9 +90,14 @@ internal sealed class CadWriter
         // Small on paper, or Revit refuses views this wide.
         view.Scale = 1000;
         double left = 0, top = 0, deepest = 0;
+        // The paper's size at real scale, before anything is brought in.
+        var sizes = pieces.Select(p => (Width: (p.Sheet.Outline.Max.U - p.Sheet.Outline.Min.U) * p.Parts[0].Scale, Height: (p.Sheet.Outline.Max.V - p.Sheet.Outline.Min.V) * p.Parts[0].Scale)).ToList();
+        var gap = sizes.Average(s => s.Width) * 0.08;
+        var starts = new HashSet<int>();
+        foreach (var count in SheetRows.Best(sizes, gap)) starts.Add(starts.Count == 0 ? count : starts.Max() + count);
         for (var n = 0; n < pieces.Count; n++)
         {
-            if (n > 0 && n % PerRow == 0) { left = 0; top -= deepest * 1.12; deepest = 0; }
+            if (starts.Contains(n)) { left = 0; top -= deepest + gap; deepest = 0; }
             var (sheet, parts) = pieces[n];
             var placed = new List<Autodesk.Revit.DB.Element>();
             for (var p = 0; p < parts.Count; p++)
@@ -114,7 +118,7 @@ internal sealed class CadWriter
             _doc.Regenerate();
             if (placed.Count == 0 || placed[0].get_BoundingBox(view) is not { } frame) continue;
             ElementTransformUtils.MoveElements(_doc, placed.Select(d => d.Id).ToList(), new XYZ(left - frame.Min.X, top - frame.Max.Y, 0));
-            left += (frame.Max.X - frame.Min.X) * 1.08;
+            left += frame.Max.X - frame.Min.X + gap;
             deepest = Math.Max(deepest, frame.Max.Y - frame.Min.Y);
         }
         if (change.Commit() != TransactionStatus.Committed) throw new Refused("لم يقبل Revit تجميع اللوحات.");

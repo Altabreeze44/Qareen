@@ -84,7 +84,12 @@ internal sealed class ShotWriter
         var ready = all.Select(c => known.FirstOrDefault(v => v.Name == c.Name)).ToList();
         if (ready.All(v => v != null)) return ready!;
         var kind = new FilteredElementCollector(_doc).OfClass(typeof(ViewFamilyType)).Cast<ViewFamilyType>().FirstOrDefault(t => t.ViewFamily == ViewFamily.ThreeDimensional) ?? throw new Refused("لا يوجد نوع 3D View في هذا المشروع.");
-        var box = Extent(known);
+        var shown = Shown(known);
+        var corners = Corners(shown);
+        var low = new XYZ(corners.Min(p => p.X), corners.Min(p => p.Y), corners.Min(p => p.Z));
+        var high = new XYZ(corners.Max(p => p.X), corners.Max(p => p.Y), corners.Max(p => p.Z));
+        // Zero is the ground of the project; a basement below it does not take the eye down.
+        var ground = low.Z < 0 && high.Z > 0 ? 0 : low.Z;
         var made = new List<View3D>();
         Companion.Change(_doc, "كاميرات حول المبنى", () =>
         {
@@ -92,28 +97,33 @@ internal sealed class ShotWriter
             {
                 if (ready[i] is { } there) { made.Add(there); continue; }
                 var (name, x, y) = all[i];
-                var middle = (box.Min + box.Max) / 2;
-                var size = Math.Max(box.Max.DistanceTo(box.Min), 10 / MetresPerFoot);
                 var above = x == 0;
-                // Far enough for the whole building in a normal lens; eyes stand 1.7 m above the ground.
-                var away = above ? new XYZ(0.75, -0.95, 0.95).Normalize() * size * 1.6 : new XYZ(x * 0.8, y, 0).Normalize() * size * 1.2;
-                var eye = above ? middle + away : new XYZ(middle.X + away.X, middle.Y + away.Y, box.Min.Z + 1.7 / MetresPerFoot);
-                var target = above ? middle : new XYZ(middle.X, middle.Y, box.Min.Z + Math.Max((box.Max.Z - box.Min.Z) * 0.42, 1.7 / MetresPerFoot));
-                var forward = (target - eye).Normalize();
-                var up = forward.CrossProduct(XYZ.BasisZ).CrossProduct(forward).Normalize();
+                // A person looks straight ahead, so walls stay upright in the picture; the frame moves up instead of the head.
+                var forward = (above ? new XYZ(-0.75, 0.95, -0.95) : new XYZ(-x * 0.8, -y, 0)).Normalize();
+                var right = forward.CrossProduct(XYZ.BasisZ).Normalize();
+                var up = right.CrossProduct(forward).Normalize();
+                // Eyes stand 1.7 m above the ground.
+                var middle = above ? (low + high) / 2 : new XYZ((low.X + high.X) / 2, (low.Y + high.Y) / 2, ground + 1.7 / MetresPerFoot);
+                var frame = Lens.Frame(corners.Select(p => p - middle).Select(p => (p.DotProduct(right), p.DotProduct(up), p.DotProduct(forward))).ToList(), above ? 0.42 : 0.55, above ? 0.42 : 0.9, 16 / 9.0, 0.06, 4 / MetresPerFoot, !above);
                 var view = View3D.CreatePerspective(_doc, kind.Id);
                 view.Name = name;
-                view.SetOrientation(new ViewOrientation3D(eye, up, forward));
-                // A 16:9 picture.
+                view.SetOrientation(new ViewOrientation3D(middle - forward * frame.Back + right * frame.Side + up * frame.Rise, up, forward));
+                // Revit measures the frame of a perspective a tenth of a foot from the eye, whatever its near plane is.
                 var crop = view.CropBox;
-                var half = (crop.Max.X - crop.Min.X) / 2;
-                crop.Max = new XYZ(half * 1.15, half * 1.15 * 9 / 16, crop.Max.Z);
-                crop.Min = new XYZ(-half * 1.15, -half * 1.15 * 9 / 16, crop.Min.Z);
+                const double near = 0.1;
+                crop.Max = new XYZ(frame.Right * near, frame.Top * near, crop.Max.Z);
+                crop.Min = new XYZ(frame.Left * near, frame.Bottom * near, crop.Min.Z);
                 view.CropBox = crop;
                 view.CropBoxActive = true;
                 view.CropBoxVisible = false;
                 // A large building must not be cut at the back.
                 view.get_Parameter(BuiltInParameter.VIEWER_BOUND_ACTIVE_FAR)?.Set(0);
+                // What the project's own 3D view hides, such as the template's samples, does not stand behind the building.
+                foreach (var id in shown is null ? [] : shown.GetFilters().Where(f => !shown.GetFilterVisibility(f) && !view.IsFilterApplied(f)).ToList())
+                {
+                    view.AddFilter(id);
+                    view.SetFilterVisibility(id, false);
+                }
                 made.Add(view);
             }
             return "";
@@ -122,12 +132,14 @@ internal sealed class ShotWriter
     }
 
     /// <summary>The building as the project's own 3D view shows it: the template hides its sample elements there.</summary>
-    private BoundingBoxXYZ Extent(IReadOnlyList<View3D> views)
+    private static View3D? Shown(IReadOnlyList<View3D> views) => views.Where(v => !v.IsPerspective).OrderByDescending(v => v.GetFilters().Count).ThenBy(v => v.Name == "{3D}" ? 0 : 1).FirstOrDefault();
+
+    private IReadOnlyList<XYZ> Corners(View3D? shown)
     {
-        var shown = views.Where(v => !v.IsPerspective).OrderByDescending(v => v.GetFilters().Count).ThenBy(v => v.Name == "{3D}" ? 0 : 1).FirstOrDefault();
         using var kinds = new ElementMulticategoryFilter(Building);
         var boxes = (shown is null ? new FilteredElementCollector(_doc) : new FilteredElementCollector(_doc, shown.Id)).WherePasses(kinds).WhereElementIsNotElementType().Select(e => e.get_BoundingBox(null)).Where(b => b != null).ToList();
         if (boxes.Count == 0) throw new Refused("لا يوجد مبنى مرسوم بعد لتوضع الكاميرات حوله.");
-        return new BoundingBoxXYZ { Min = new XYZ(boxes.Min(b => b.Min.X), boxes.Min(b => b.Min.Y), boxes.Min(b => b.Min.Z)), Max = new XYZ(boxes.Max(b => b.Max.X), boxes.Max(b => b.Max.Y), boxes.Max(b => b.Max.Z)) };
+        // Eight corners of each part, not of the whole: a tower on one side then does not empty the other.
+        return boxes.SelectMany(b => new[] { b.Min.X, b.Max.X }.SelectMany(x => new[] { b.Min.Y, b.Max.Y }.SelectMany(y => new[] { new XYZ(x, y, b.Min.Z), new XYZ(x, y, b.Max.Z) }))).ToList();
     }
 }
