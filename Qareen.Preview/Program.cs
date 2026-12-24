@@ -60,8 +60,34 @@ internal static class Program
         var named = Fresh(); named.Station = Station.Output; named.MutamadChecked([new Finding(Station.Output, "عرض الباب أقل من المطلوب", ["A-DO-02-03: 0.70 م"], Repair.None, ["x"])]); Draw(named, false, "17-mutamad", args[1]);
         var file = Sample(args[0]); file.IsTemplateFile = true; var clean = new PanelModel(); clean.Load(file, new AuditFacts { PrivateData = ["اسم العميل: سالم", "الشعار المرسوم في إطارات اللوحات"], Leftovers = ["إطار: Solid Wall A3"], ForeignPlace = "Boston, MA (42.4, -71.0)" }, pictures, null); clean.Station = Station.Audit; Draw(clean, false, "18-template-privacy", args[1]);
 
+        NewsPictures(Fresh, args[1]);
+
         Console.WriteLine(errors.ToString().Length == 0 ? "No binding errors." : errors.ToString());
         return errors.ToString().Length == 0 ? 0 : 1;
+    }
+
+    /// <summary>The question, the offer, and the choice inside "عن القرين". The replies are made up, except the last, which asks GitHub once.</summary>
+    private static void NewsPictures(Func<PanelModel> fresh, string folder)
+    {
+        News Told(string name, string text) { var file = Path.Combine(folder, name); File.WriteAllText(file, text); return new News(file, "1.0.1", () => System.Threading.Tasks.Task.FromResult("")); }
+        var asked = Told("news-a.txt", "");
+        Draw(fresh(), false, "28-news-question", folder, news: asked);
+        var offered = Told("news-b.txt", NewsRules.Write(new NewsNote { Wanted = true, Checked = DateTime.UtcNow, Latest = "1.0.2" }));
+        Draw(fresh(), false, "29-news-offer", folder, news: offered);
+        Draw(fresh(), true, "30-news-offer-night", folder, 300, news: offered);
+        offered.PutOff(); Draw(fresh(), false, "31-news-put-off", folder, news: offered);
+
+        var page = (Window)Activator.CreateInstance(typeof(AboutWindow).GetNestedType("Page", System.Reflection.BindingFlags.NonPublic)!, "1.0.1", offered)!;
+        page.WindowStartupLocation = WindowStartupLocation.Manual; page.Left = -9000; page.Top = 0; page.ShowActivated = false; page.Show();
+        var until = DateTime.UtcNow.AddSeconds(3); while (DateTime.UtcNow < until) page.Dispatcher.Invoke(() => System.Threading.Thread.Sleep(15), DispatcherPriority.ApplicationIdle);
+        var bitmap = new RenderTargetBitmap((int)(page.ActualWidth * 1.5), (int)(page.ActualHeight * 1.5), 144, 144, PixelFormats.Pbgra32); bitmap.Render(page);
+        var png = new PngBitmapEncoder(); png.Frames.Add(BitmapFrame.Create(bitmap)); using (var file = File.Create(Path.Combine(folder, "32-about.png"))) png.Save(file);
+        page.Close();
+
+        var live = Path.Combine(folder, "news-live.txt"); File.Delete(live);
+        var real = new News(live, "0.9.0"); real.Start(); Console.WriteLine($"Before the answer: file {File.Exists(live)}, offer '{real.Offer}'.");
+        real.Want(true); for (var i = 0; i < 100 && real.Offer.Length == 0; i++) System.Threading.Thread.Sleep(200);
+        Console.WriteLine($"Live: offer '{real.Offer}'."); Console.WriteLine(File.ReadAllText(live));
     }
 
     /// <summary>An old file that did not come from the template, and what the panel offers for it.</summary>
@@ -123,9 +149,9 @@ internal static class Program
         return image;
     }
 
-    private static void Draw(PanelModel model, bool night, string name, string folder, double width = 344, double scroll = 0)
+    private static void Draw(PanelModel model, bool night, string name, string folder, double width = 344, double scroll = 0, News? news = null)
     {
-        var window = new Window { Content = new Panel(model, new Quiet()) { Night = night }, Width = width, Height = 780, WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, Left = -9000, Top = 0, ShowActivated = false, ShowInTaskbar = false };
+        var window = new Window { Content = new Panel(model, new Quiet(), news) { Night = night }, Width = width, Height = 780, WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, Left = -9000, Top = 0, ShowActivated = false, ShowInTaskbar = false };
         window.Show();
         window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
         if (scroll > 0) { ((System.Windows.Controls.ScrollViewer)((Panel)window.Content).FindName("SoulMain")).ScrollToVerticalOffset(scroll); window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle); }
