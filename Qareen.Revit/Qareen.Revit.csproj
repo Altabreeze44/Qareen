@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- One build per Revit year: dotnet build Qareen.Revit -c Release -p:RevitYear=2026 -->
+  <PropertyGroup>
+    <TargetFramework Condition="'$(RevitYear)' &lt;= '2024'">net48</TargetFramework>
+    <TargetFramework Condition="'$(RevitYear)' &gt;= '2025'">net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <PlatformTarget>x64</PlatformTarget>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <OutputPath>bin\$(Configuration)\$(RevitYear)\</OutputPath>
+    <DefineConstants Condition="'$(RevitYear)' &gt;= '2024'">$(DefineConstants);REVIT2024_UP</DefineConstants>
+  </PropertyGroup>
+  <!-- The oldest stable API package of each year, so the add-in loads on every update of that year. -->
+  <PropertyGroup>
+    <RevitApi Condition="'$(RevitYear)' == '2023'">2023.0.1</RevitApi>
+    <RevitApi Condition="'$(RevitYear)' == '2024'">2024.0.0</RevitApi>
+    <RevitApi Condition="'$(RevitYear)' == '2025'">2025.0.2</RevitApi>
+    <RevitApi Condition="'$(RevitYear)' == '2026'">2026.0.4</RevitApi>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Qareen.Pane/Qareen.Pane.csproj" />
+    <PackageReference Include="Nice3point.Revit.Api.RevitAPI" Version="$(RevitApi)" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="Nice3point.Revit.Api.RevitAPIUI" Version="$(RevitApi)" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" Condition="'$(TargetFramework)' == 'net48'" />
+    <Reference Include="System.Drawing" Condition="'$(TargetFramework)' == 'net48'" />
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" Condition="'$(TargetFramework)' != 'net48'" />
+  </ItemGroup>
+</Project>
