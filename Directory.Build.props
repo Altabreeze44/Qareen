@@ -1,0 +1,21 @@
+<Project>
+  <PropertyGroup>
+    <Product>Qareen</Product>
+    <Version>1.0.0</Version>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <Deterministic>true</Deterministic>
+    <!-- Shared files must not carry the path of the computer that built them. -->
+    <PathMap>$(MSBuildThisFileDirectory)=/qareen/</PathMap>
+    <Authors>Qareen</Authors>
+    <!-- One add-in build per Revit year. The template was authored in the 2023 format, so 2023 is the oldest useful year. -->
+    <RevitYear Condition="'$(RevitYear)' == ''">2026</RevitYear>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Qareen.Revit'">
+    <BaseIntermediateOutputPath>obj\$(RevitYear)\</BaseIntermediateOutputPath>
+    <DefaultItemExcludes>$(DefaultItemExcludes);obj\**;bin\**</DefaultItemExcludes>
+  </PropertyGroup>
+</Project>
