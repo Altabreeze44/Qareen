@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- One file for everybody else: it carries the builds in dist, and the template when its folder is there, so Build.ps1 runs first. -->
+  <PropertyGroup><OutputType>WinExe</OutputType><TargetFramework>net48</TargetFramework><AssemblyName>Qareen-Setup</AssemblyName><UseWPF>true</UseWPF></PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <Compile Include="../Qareen.Pane/Brand.cs;../Qareen.Core/Credits.cs" LinkBase="Shared" />
+    <EmbeddedResource Include="../dist/**/*" LogicalName="$([System.String]::Copy('%(RecursiveDir)').Replace('\','/'))%(Filename)%(Extension)" />
+    <EmbeddedResource Condition="Exists('../template/Template ARCH-AR-2026.rte')" Include="../template/Template ARCH-AR-2026.rte;../template/الملاحظات المرمزة.txt" LogicalName="template/%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>
