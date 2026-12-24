@@ -68,7 +68,8 @@ public static class OpeningRules
             foreach (var o in family)
             {
                 if (Name(o, CodeOf(o)) is not { } name || name == o.Name || later.Contains(name)) continue;
-                if (taken.Contains(name)) name += " " + CodeOf(o);
+                // A code that starts with X would read as a third measure after the size.
+                if (taken.Contains(name)) name += CodeOf(o).StartsWith("x", StringComparison.OrdinalIgnoreCase) ? $" ({CodeOf(o)})" : " " + CodeOf(o);
                 if (name == o.Name || later.Contains(name) || !taken.Add(name)) continue;
                 taken.Remove(o.Name);
                 names.Add((o, name));

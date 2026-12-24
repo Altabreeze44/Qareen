@@ -203,7 +203,8 @@ public static class Mutamad
         {
             if (ids.ContainsKey(p.Key)) continue;
             var copied = MutamadCodes.PrefixOf(p.Id);
-            if ((copied.Length > 0 ? copied : wanted[p]) is not { } prefix) continue;
+            // A door's code typed on something that has no type number was a slip.
+            if ((copied.Length > 0 && (!MutamadCodes.IsTyped(copied) || typed.ContainsKey(TypeOf(p))) ? copied : wanted[p]) is not { } prefix || MutamadCodes.IsTyped(prefix) && !typed.ContainsKey(TypeOf(p))) continue;
             var stem = MutamadCodes.IsTyped(prefix) ? $"{prefix}-{typed[TypeOf(p)]:00}" : prefix;
             var n = 1;
             while (!taken.Add($"{stem}-{n:00}")) n++;
