@@ -117,7 +117,7 @@ internal static class Program
     {
         ["protocolVersion"] = given.TryGetValue("protocolVersion", out var asked) && Versions.Contains(asked as string) ? asked : Versions[0],
         ["capabilities"] = new Dictionary<string, object?> { ["tools"] = new Dictionary<string, object?>() },
-        ["serverInfo"] = new Dictionary<string, object?> { ["name"] = "qareen", ["version"] = "1.0.0" },
+        ["serverInfo"] = new Dictionary<string, object?> { ["name"] = "qareen", ["version"] = typeof(Bridge).Assembly.GetName().Version?.ToString(3) },
         ["instructions"] = "Qareen reads and improves the Revit file the user has open. Start with qareen_settings. Requests from qareen_do and qareen_sort wait for the user's approval in Revit; check qareen_status before reporting anything as done.",
     };
 
