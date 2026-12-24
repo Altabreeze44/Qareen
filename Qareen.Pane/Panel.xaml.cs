@@ -26,7 +26,7 @@ public partial class Panel : UserControl
     private readonly ICompanion _companion;
     private bool _night;
 
-    public Panel(PanelModel model, ICompanion companion)
+    public Panel(PanelModel model, ICompanion companion, News? news = null)
     {
         _model = model;
         _companion = companion;
@@ -40,6 +40,8 @@ public partial class Panel : UserControl
         FillSwatches(MainChoices, MainColours, hex => _model.MainText = hex);
         FillSwatches(AccentChoices, AccentColours, hex => _model.AccentText = hex);
         PackageList.Children.Insert(2, Tools());
+        // Under the ink head and its gold rule.
+        if (news != null) { var strip = new NewsStrip(news, this, text => _model.Say(text)); DockPanel.SetDock(strip, Dock.Top); Block.Children.Insert(2, strip); }
         DataContext = model;
         model.PropertyChanged += OnModel;
         model.Repainted += Paint;

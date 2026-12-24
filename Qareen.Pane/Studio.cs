@@ -74,11 +74,11 @@ internal sealed class ShotWindow : BrandWindow
 
 public sealed class AboutWindow
 {
-    public static void Present(string version) => new Page(version).Present();
+    public static void Present(string version, News? news = null) => new Page(version, news).Present();
 
     internal sealed class Page : BrandWindow
     {
-        public Page(string version) : base("القرين", $"الإصدار {version} · رفيق التمبلت العربي داخل Revit", 560, 540)
+        public Page(string version, News? news = null) : base("القرين", $"الإصدار {version} · رفيق التمبلت العربي داخل Revit", 560, 640)
         {
             var maker = Brand.Text(Credits.MadeBy, 20, Brand.Ink, true); maker.TextAlignment = TextAlignment.Center; maker.Margin = new Thickness(0, 6, 0, 16);
             Body.Children.Add(maker);
@@ -89,6 +89,12 @@ public sealed class AboutWindow
             foreach (var (title, address) in new[] { ("صفحتي على فيسبوك", Credits.Facebook), ("قناتي على تيليجرام", Credits.Telegram), ("التحديثات", Credits.Updates) })
                 if (address.Length > 0) { var b = Brand.Button(this, "Line", title, () => Brand.Browse(address)); b.Margin = new Thickness(5); links.Children.Add(b); }
             Body.Children.Add(links);
+            if (news != null)
+            {
+                var tell = new CheckBox { Content = Brand.Text("نبّهني عند نزول إصدار جديد", 14, Brand.Ink), IsChecked = news.Wanted == true, Style = (Style)Resources["Tick"], HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 12) };
+                tell.Checked += (_, _) => news.Want(true); tell.Unchecked += (_, _) => news.Want(false);
+                Body.Children.Add(tell);
+            }
             var privacy = Brand.Text(Credits.Privacy, 13, Brand.Quiet); privacy.TextAlignment = TextAlignment.Center;
             Body.Children.Add(privacy);
             var free = Brand.Text("مجاني للجميع.", 13.5, Brand.Quiet); free.VerticalAlignment = VerticalAlignment.Center;
